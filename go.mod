@@ -4,7 +4,6 @@ go 1.27.4
 
 require (
 	github.com/ClickHouse/clickhouse-go/v2 v2.52.0
-	github.com/fsnotify/fsnotify v1.10.1
 	github.com/joho/godotenv v1.5.1
 	golang.org/x/sys v0.50.0
 	gopkg.in/mail.v2 v2.3.1

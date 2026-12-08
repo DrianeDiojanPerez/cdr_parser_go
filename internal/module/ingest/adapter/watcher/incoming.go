@@ -7,13 +7,12 @@ import (
 	"os"
 	"path/filepath"
 	"time"
-
-	"github.com/fsnotify/fsnotify"
 )
 
 type waitingFile struct {
-	lastChange time.Time
-	size       int64
+	lastChange   time.Time
+	size         int64
+	beingWritten bool
 }
 
 type fileState struct {
@@ -29,7 +28,7 @@ type Incoming struct {
 	// file back while it is still being loaded.
 	taken map[string]fileState
 	// Nil on a folder that gives no events.
-	watcher *fsnotify.Watcher
+	watching *folderEvents
 }
 
 func Watch(folder string, quiet time.Duration) (*Incoming, error) {
@@ -56,24 +55,18 @@ func WatchAs(folder string, kind FolderKind, timing Timing) (*Incoming, error) {
 	}
 
 	if kind.Place == Local {
-		watcher, err := fsnotify.NewWatcher()
+		watching, err := watchFolder(folder)
 		if err != nil {
-			return nil, fmt.Errorf("cannot start the folder watcher: %w", err)
+			return nil, err
 		}
 
-		if err := watcher.Add(folder); err != nil {
-			watcher.Close()
-
-			return nil, fmt.Errorf("cannot watch %s: %w", folder, err)
-		}
-
-		incoming.watcher = watcher
+		incoming.watching = watching
 	}
 
 	slog.Info("watching the incoming folder",
 		"folder", folder,
 		"kind", kind.String(),
-		"uses_system_events", incoming.watcher != nil,
+		"uses_system_events", incoming.watching != nil,
 		"quiet_seconds", timing.Quiet.Seconds(),
 	)
 
@@ -89,31 +82,31 @@ func WatchAs(folder string, kind FolderKind, timing Timing) (*Incoming, error) {
 }
 
 func (i *Incoming) Close() {
-	if i.watcher != nil {
-		i.watcher.Close()
+	if i.watching != nil {
+		i.watching.close()
 	}
 }
 
 // Events and Errors give nil on a folder with no events. A nil channel
 // never delivers, which is what a select needs there.
-func (i *Incoming) Events() <-chan fsnotify.Event {
-	if i.watcher == nil {
+func (i *Incoming) Events() <-chan folderEvent {
+	if i.watching == nil {
 		return nil
 	}
 
-	return i.watcher.Events
+	return i.watching.events
 }
 
 func (i *Incoming) Errors() <-chan error {
-	if i.watcher == nil {
+	if i.watching == nil {
 		return nil
 	}
 
-	return i.watcher.Errors
+	return i.watching.errors
 }
 
 func (i *Incoming) UsesEvents() bool {
-	return i.watcher != nil
+	return i.watching != nil
 }
 
 func (i *Incoming) Tick() time.Duration {
@@ -139,7 +132,7 @@ func sizeOfFile(path string) (int64, bool) {
 	return state.size, isFile
 }
 
-func (i *Incoming) noteChange(path string) {
+func (i *Incoming) noteChange(path string, beingWritten bool) {
 	if IsTemporaryName(path) {
 		return
 	}
@@ -151,7 +144,7 @@ func (i *Incoming) noteChange(path string) {
 		return
 	}
 
-	i.waiting[path] = &waitingFile{lastChange: time.Now(), size: size}
+	i.waiting[path] = &waitingFile{lastChange: time.Now(), size: size, beingWritten: beingWritten}
 }
 
 // LookAtFolder notes every file that is not known yet. A known file keeps
@@ -180,7 +173,7 @@ func (i *Incoming) LookAtFolder() error {
 			continue
 		}
 
-		i.noteChange(path)
+		i.noteChange(path, false)
 	}
 
 	i.taken = stillTaken
@@ -188,21 +181,21 @@ func (i *Incoming) LookAtFolder() error {
 	return nil
 }
 
-func (i *Incoming) Apply(event fsnotify.Event) {
-	slog.Debug("folder event", "kind", event.Op.String(), "path", event.Name)
+func (i *Incoming) Apply(event folderEvent) {
+	slog.Debug("folder event", "mask", event.mask, "path", event.path)
 
-	// A rename names the old path. The new one comes as a create.
-	if event.Has(fsnotify.Remove) || event.Has(fsnotify.Rename) {
-		delete(i.waiting, event.Name)
-
-		return
+	switch {
+	case event.has(gone):
+		delete(i.waiting, event.path)
+	case event.has(closed):
+		i.noteChange(event.path, false)
+	case event.has(changed):
+		i.noteChange(event.path, true)
 	}
-
-	i.noteChange(event.Name)
 }
 
 func (i *Incoming) ApplyError(err error) error {
-	if errors.Is(err, fsnotify.ErrEventOverflow) {
+	if errors.Is(err, errEventsLost) {
 		slog.Warn("some folder events were lost, looking at the whole folder again")
 	} else {
 		slog.Warn("folder watcher reported a problem", "error", err)
@@ -215,7 +208,14 @@ func (i *Incoming) TakeReady() (string, bool) {
 	now := time.Now()
 
 	for path, waiting := range i.waiting {
-		if now.Sub(waiting.lastChange) < i.timing.Quiet {
+		// A file its writer still holds open is only taken when the writer
+		// seems to have died without closing it.
+		needed := i.timing.Quiet
+		if waiting.beingWritten {
+			needed = i.timing.CloseLimit
+		}
+
+		if now.Sub(waiting.lastChange) < needed {
 			continue
 		}
 
@@ -230,6 +230,10 @@ func (i *Incoming) TakeReady() (string, bool) {
 			waiting.size = state.size
 			waiting.lastChange = now
 		default:
+			if waiting.beingWritten {
+				slog.Warn("file was never closed by its writer, taking it anyway", "file", path)
+			}
+
 			delete(i.waiting, path)
 			i.taken[path] = state
 
@@ -241,7 +245,7 @@ func (i *Incoming) TakeReady() (string, bool) {
 }
 
 func (i *Incoming) TryAgainLater(path string) {
-	i.noteChange(path)
+	i.noteChange(path, false)
 }
 
 // Finished is for a file that was handled. One that could not be moved

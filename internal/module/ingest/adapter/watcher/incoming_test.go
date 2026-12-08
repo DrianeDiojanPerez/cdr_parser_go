@@ -1,19 +1,24 @@
 package watcher
 
 import (
+	"encoding/binary"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 const (
-	quiet     = 300 * time.Millisecond
-	shortWait = 900 * time.Millisecond
-	longWait  = 5 * time.Second
+	quiet      = 300 * time.Millisecond
+	shortWait  = 900 * time.Millisecond
+	closeLimit = 2 * time.Second
+	longWait   = 5 * time.Second
 )
 
-var testTiming = Timing{Quiet: quiet, PollEvery: 100 * time.Millisecond}
+var testTiming = Timing{Quiet: quiet, PollEvery: 100 * time.Millisecond, CloseLimit: closeLimit}
 
 func watchWithEvents(t *testing.T, folder string) *Incoming {
 	t.Helper()
@@ -110,14 +115,81 @@ func TestAFileBeingWrittenIsNotTakenUntilItIsQuiet(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	defer file.Close()
-
 	for range 4 {
 		file.Write(make([]byte, 1000))
 		wantNothing(t, incoming, quiet/2)
 	}
 
+	file.Close()
+
+	wantNothing(t, incoming, quiet/2)
 	wantFile(t, incoming, folder, "slow.dat", 4000)
+}
+
+func TestAFileItsWriterHoldsOpenIsNotTakenUntilItIsClosed(t *testing.T) {
+	folder := t.TempDir()
+	incoming := watchWithEvents(t, folder)
+
+	file, err := os.Create(filepath.Join(folder, "stalled.dat"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	file.Write(make([]byte, 1000))
+
+	// Well past the quiet time, as when a transfer stalls for a while.
+	wantNothing(t, incoming, 3*quiet)
+
+	file.Write(make([]byte, 1000))
+	file.Close()
+
+	wantFile(t, incoming, folder, "stalled.dat", 2000)
+	wantNothing(t, incoming, shortWait)
+}
+
+func TestAFileThatIsNeverClosedIsTakenAfterTheCloseLimit(t *testing.T) {
+	folder := t.TempDir()
+	incoming := watchWithEvents(t, folder)
+
+	file, err := os.Create(filepath.Join(folder, "left_open.dat"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer file.Close()
+
+	file.Write(make([]byte, 1000))
+	started := time.Now()
+
+	wantFile(t, incoming, folder, "left_open.dat", 1000)
+
+	if waited := time.Since(started); waited < closeLimit {
+		t.Fatalf("taken after %v, before the close limit of %v", waited, closeLimit)
+	}
+}
+
+func TestEventsAreReadFromWhatLinuxWrites(t *testing.T) {
+	one := func(mask uint32, name string, padding int) []byte {
+		event := make([]byte, 16, 16+len(name)+padding)
+		binary.NativeEndian.PutUint32(event[4:], mask)
+		binary.NativeEndian.PutUint32(event[12:], uint32(len(name)+padding))
+
+		return append(append(event, name...), make([]byte, padding)...)
+	}
+
+	data := append(one(unix.IN_CREATE, "a.dat", 3), one(unix.IN_CLOSE_WRITE, "b.dat", 11)...)
+	// A last event that is cut off must not be read past its end.
+	data = append(data, one(unix.IN_MODIFY, "c.dat", 3)[:20]...)
+
+	got := eventsIn(data, "/in")
+	want := []folderEvent{
+		{path: "/in/a.dat", mask: unix.IN_CREATE},
+		{path: "/in/b.dat", mask: unix.IN_CLOSE_WRITE},
+	}
+
+	if !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
 }
 
 func TestAFileOpenedAgainDuringACopyIsGivenOnce(t *testing.T) {
