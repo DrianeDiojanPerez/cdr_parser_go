@@ -1,0 +1,19 @@
+root = "."
+tmp_dir = "tmp"
+
+[build]
+  entrypoint = ["./tmp/main"]
+  cmd = "go test ./... && go build -o ./tmp/main ./cmd/cdr_parser"
+  delay = 500
+  exclude_dir = ["tmp", "bin", "data", "storage", "docs", "docker", "tests"]
+  exclude_regex = ["_test.go"]
+  include_ext = ["go"]
+  log = "build-errors.log"
+  # The watcher gets Ctrl+C first, so a file it is loading is finished
+  # before the new build starts.
+  send_interrupt = true
+  kill_delay = "30s"
+  stop_on_error = false
+
+[misc]
+  clean_on_exit = true
