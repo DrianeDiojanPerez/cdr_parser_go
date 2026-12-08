@@ -129,12 +129,15 @@ func KindOfFolder(folder string) FolderKind {
 type Timing struct {
 	Quiet     time.Duration
 	PollEvery time.Duration
+	// How long a file may stay open with no change before it is taken
+	// without waiting for its writer to close it.
+	CloseLimit time.Duration
 }
 
 func TimingFor(kind FolderKind, quiet time.Duration) Timing {
 	if kind.Place == Local {
-		return Timing{Quiet: quiet, PollEvery: quiet}
+		return Timing{Quiet: quiet, PollEvery: quiet, CloseLimit: quiet * 30}
 	}
 
-	return Timing{Quiet: quiet * 6, PollEvery: quiet}
+	return Timing{Quiet: quiet * 6, PollEvery: quiet, CloseLimit: quiet * 6}
 }

@@ -58,3 +58,11 @@ func TestAFolderWithNoEventsWaitsSixTimesAsLong(t *testing.T) {
 		}
 	}
 }
+
+func TestAnOpenFileOnALocalFolderIsWaitedForThirtyTimesAsLong(t *testing.T) {
+	quiet := 10 * time.Second
+
+	if got := TimingFor(FolderKind{Place: Local}, quiet).CloseLimit; got != 30*quiet {
+		t.Errorf("local gives up after %v", got)
+	}
+}
