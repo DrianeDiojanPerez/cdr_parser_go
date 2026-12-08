@@ -1,0 +1,149 @@
+MOCallRecord ::= {
+    recordType: 0
+    servedIMSI: 07 62 59 10 70 50 52 F5
+    servedIMEI: 53 97 03 60 72 32 73 F0
+    servedMSISDN: 91 05 61 70 25 55
+    callingNumber: 91 05 61 70 25 55
+    calledNumber: 81 08 30 42 07 29 43 22
+    translatedNumber: 81 08 30 42 07 29 43 22
+    connectedNumber: 81 08 30 42 07 29 43 22
+    roamingNumber: 91 05 61 17 00 01
+    recordingEntity: 91 05 61 17 00 01
+    mscIncomingTKGP: 00 1A
+    incomingTKGPName: BSC01
+    mscOutgoingTKGP: 00 2B
+    outgoingTKGPName: PSTN GW 2
+    location: LocationAreaAndCell ::= {
+        locationAreaCode: 00 65
+        cellIdentifier: 2E E1
+        plmnId: 07 F2 96
+    }
+    basicService: 11
+    msClassmark: 33 19 A2
+    answerTime: 16 09 08 11 57 33 2D 06 00
+    releaseTime: 16 09 08 11 58 15 2D 06 00
+    callDuration: 42
+    causeForTerm: 0
+    callReference: 04 00 1A 5A
+    recordSequenceNumber: 01 02
+    serviceKey: 1
+    levelOfCAMELService: 80
+    defaultCallHandling: 0
+    isCAMELCall: <present>
+    callingPartyRoamingInd: TRUE
+    calledPartyRoamingInd: FALSE
+    locationArea: 07 F2 96 00 65 2E E1
+    systemType: 1
+}
+MTCallRecord ::= {
+    recordType: 1
+    servedIMSI: 02 16 10 22 31 74 94 01
+    servedIMEI: 99 00 40 09 92 88 78 F0
+    servedMSISDN: 91 23 74 90 32 24 62
+    callingNumber: 11 83 05 61 70 25 55
+    recordingEntity: 91 05 61 17 00 01
+    location: LocationAreaAndCell ::= {
+        locationAreaCode: 00 65
+        cellIdentifier: 00 0C
+        plmnId: 07 F2 96
+    }
+    basicService: 11
+    answerTime: 16 09 08 11 57 30 2D 06 00
+    releaseTime: 16 09 08 11 58 17 2D 06 00
+    callDuration: 47
+    callReference: 04 00 1A 5C
+}
+MTCallRecord ::= {
+    servedIMSI: 02 16 10 22 31 74 94 01
+    servedMSISDN: 91 05 61 60 30 40
+    callingNumber: 41 A3 05 61 70 25 55 F1
+    callDuration: 5
+}
+MCFCallRecord ::= {
+    recordType: 100
+    servedIMSI: 02 16 10 22 31 74 94 90
+    servedIMEI: 53 42 25 60 54 77 24 F0
+    servedMSISDN: 91 23 74 90 32 24 22
+    callingNumber: 21 81 05 61 70 25 55
+    calledNumber: 81 08 30 42 07 29 43 62
+    recordingEntity: 91 05 61 17 00 01
+    answerTime: 16 09 08 11 57 31 2D 06 00
+    callDuration: 44
+    callReference: 04 00 1A 5B
+    ssCode: 21
+}
+MOECallRecord ::= {
+    servedIMSI: 72 70 17 00 91 19 87 F0
+    servedMSISDN: 91 53 62 19 65 10 11
+    dialledNumber: A1 09 19 F1
+    answerTime: 16 07 27 08 50 27 2D 06 00
+    callDuration: 2
+    callReference: 04 00 14 EA
+}
+OutGatewayRecord ::= {
+    callingNumber: A1 05 61 70 25 55
+    calledNumber: 81 10 32 54 76 98
+    recordingEntity: 91 05 61 17 00 01
+    mscOutgoingTKGP: 01 F4
+    outgoingTKGPName: INTL-OUT
+    seizureTime: 21 08 01 00 00 01 2D 06 00
+    answerTime: 21 08 01 00 00 05 2D 06 00
+    releaseTime: 21 08 01 00 01 05 2D 06 00
+    callDuration: 60
+    callReference: 00 00 00 FF
+}
+IncGatewayRecord ::= {
+    callingNumber: 11 05 61 70 25 55
+    calledNumber: 81 05 61 60 30 40
+    mscIncomingTKGP: 01 F5
+    incomingTKGPName: INTL-IN
+    answerTime: 21 08 01 00 00 05 2D 06 00
+    releaseTime: 21 08 01 00 01 05 2D 06 00
+    callDuration: 60
+}
+ROAMRecord ::= {
+    servedIMSI: 13 00 14 10 32 54 76 F8
+    servedMSISDN: 91 41 51 55 21 43 F5
+    callingNumber: 11 41 51 55 21 43 F5
+    roamingNumber: 91 05 61 17 00 99
+    routingNumber: 91 05 61 17 00 98
+    interrogationTime: 21 08 01 10 20 30 2D 06 00
+    answerTime: 21 08 01 10 20 35 2D 06 00
+    releaseTime: 21 08 01 10 21 35 2D 06 00
+    callDuration: 60
+}
+CommonEquipRecord ::= {
+    servedIMSI: 07 62 59 10 70 50 52 F5
+    servedMSISDN: 91 05 61 70 25 55
+    seizureTime: 21 08 02 09 00 00 2D 06 00
+    releaseTime: 21 08 02 09 05 00 2D 06 00
+    callDuration: 300
+}
+SSActionRecord ::= {
+    servedIMSI: 07 62 59 10 70 50 52 F5
+    servedMSISDN: 91 05 61 70 25 55
+    basicService: 11
+    ssCode: 2A
+    recordingEntity: 91 05 61 17 00 01
+}
+USSDRecord ::= {
+    servedIMSI: 07 62 59 10 70 50 52 F5
+    servedMSISDN: 91 05 61 70 25 55
+    startTime: 21 08 03 12 00 00 2D 06 00
+    endTime: 21 08 03 12 00 09 2D 06 00
+}
+HLRIntRecord ::= {
+    servedIMSI: 07 62 59 10 70 50 52 F5
+    servedMSISDN: 91 05 61 70 25 55
+    interrogationTime: 21 08 04 12 00 00 2D 06 00
+    routingNumber: 91 05 61 17 00 98
+}
+TermCAMELIntRecord ::= {
+    servedIMSI: 07 62 59 10 70 50 52 F5
+    callingNumber: 91 05 61 70 25 55
+    destinationNumber: 81 05 61 60 30 40
+    serviceKey: 12
+    startTime: 21 08 05 12 00 00 2D 06 00
+    stopTime: 21 08 05 12 02 00 2D 06 00
+    duration: 120
+}

@@ -1,0 +1,11 @@
+MTSMSRecord ::= {
+    recordType: 7
+    serviceCentre: 91 05 61 00 00 F1
+    servedIMSI: 07 62 59 10 70 50 52 F5
+    servedMSISDN: 91 05 61 70 25 55
+    recordingEntity: 91 05 61 17 00 10
+    deliveryTime: 21 08 11 09 02 00 2D 06 00
+    exchangeIdentity: MSC01
+    recordSequenceNumber: 00 02
+    originationNumber: 91 05 61 22 33 44
+}

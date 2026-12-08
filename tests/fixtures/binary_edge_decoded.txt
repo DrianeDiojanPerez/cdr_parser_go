@@ -1,0 +1,144 @@
+PGWRecord ::= {
+    recordType: 85
+    servedIMSI: 07 62 59 10 70 50 52 F5
+    p-GWAddress: 20 01 0D B8 00 00 00 00 00 00 00 00 00 00 00 01
+    chargingID: -2
+    servingNodeAddress: servingNodeAddress ::= {
+        C6 33 64 01
+        198.51.100.2
+    }
+    accessPointNameNI: internet
+    servedPDPPDNAddress: IPBinV6AddressWithPrefixLength ::= {
+        iPBinV6Address: 20 01 0D B8 00 01 00 02 00 00 00 00 00 00 00 00
+        pDPAddressPrefixLength: 64
+    }
+    dynamicAddressFlag: TRUE
+    listOfTrafficVolumes: listOfTrafficVolumes ::= {
+        ChangeOfCharCondition ::= {
+            qosNegotiated: EPCQoSInformation ::= {
+                qCI: 9
+                aRP: 15
+            }
+            dataVolumeGPRSUplink: 256
+            dataVolumeGPRSDownlink: 512
+            changeCondition: 0
+            changeTime: 21 08 12 10 00 30 2D 06 00
+            ePCUserLocationInformation: 18 07 F2 96 00 01 07 F2 96 00 00 01 01
+        }
+        ChangeOfCharCondition ::= {
+            dataVolumeGPRSUplink: 768
+            dataVolumeGPRSDownlink: 1024
+            changeCondition: 2
+        }
+    }
+    recordOpeningTime: 21 08 12 10 00 00 2D 06 00
+    duration: 255
+    causeForRecClosing: 17
+    diagnostics: 36
+    listOfRecordSequenceNumber: listOfRecordSequenceNumber ::= {
+        AddressSequenceNumberList ::= {
+            gsnAddress: AC 10 00 0A
+            sequenceNumberList: sequenceNumberList ::= {
+                1
+                2
+            }
+        }
+    }
+    nodeID: pgw01
+    localSequenceNumber: 00 00 06
+    apnSelectionMode: 0
+    servedMSISDN: 91 05 61 70 25 55
+    chargingCharacteristics: 08 00
+    chChSelectionMode: 0
+    iMSsignalingContext: <present>
+    externalChargingID: 
+        00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F 
+        10 11 12 13
+    servingNodePLMNIdentifier: 07 F2 96
+    servedIMEISV: 53 97 03 60 72 32 73 10
+    rATType: 6
+    mSTimeZone: 8A 00
+    userLocationInformation: 18 07 F2 96 00 01 07 F2 96 00 00 01 01
+    listOfServiceData: listOfServiceData ::= {
+        ChangeOfServiceCondition ::= {
+            ratingGroup: 100
+            chargingRuleBaseName: rule-a
+            localSequenceNumber: 1
+            timeOfFirstUsage: 21 08 12 10 00 01 2D 06 00
+            timeUsage: 30
+            serviceConditionChange: 00 00 00 20
+            qoSInformationNeg: EPCQoSInformation ::= {
+                qCI: 9
+            }
+            servingNodeAddress: C6 33 64 01
+            datavolumeFBCUplink: 4096
+            datavolumeFBCDownlink: 8192
+            failureHandlingContinue: FALSE
+            aFRecordInformation: aFRecordInformation ::= {
+                AFRecordInformation ::= {
+                    aFChargingIdentifier: AB CD
+                }
+            }
+            userLocationInformation: 18 62 F2 10 00 01 62 F2 10 00 00 01 01
+        }
+        ChangeOfServiceCondition ::= {
+            ratingGroup: 200
+            datavolumeFBCUplink: 12288
+            datavolumeFBCDownlink: 16384
+        }
+    }
+    servingNodeType: servingNodeType ::= {
+        2
+        0
+    }
+    servedMNNAI: SubscriptionID ::= {
+        subscriptionIDType: 1
+        subscriptionIDData: 31 32 33
+    }
+    p-GWPLMNIdentifier: 07 F2 96
+    startTime: 21 08 12 10 00 01 2D 06 00
+    stopTime: 21 08 12 10 01 01 2D 06 00
+    pDNConnectionID: 7
+    tWANUserLocationInformation: TWANUserLocationInfo ::= {
+        sSID: 77 69 66 69
+        bSSID: 00 11 22 33 44 55
+    }
+    ePCQoSInformation: EPCQoSInformation ::= {
+        qCI: 9
+        maxRequestedBandwithUL: 1000
+    }
+    roamingIndicator: 1
+    diameterSessionID: pgw01;1234;5678
+    servedPDPPDNAddressExt: 12 34
+    userCSGInformation: UserCSGInformation ::= {
+        cSGId: 00 00 00 01
+        cSGAccessMode: 0
+        cSGMembershipIndication: <present>
+    }
+    pSFurnishChargingInformation: PSFurnishChargingInformation ::= {
+        pSFreeFormatData: AA BB
+        pSFFDAppendIndicator: TRUE
+    }
+}
+SGSNPDPRecord ::= {
+    recordType: 18
+    servedIMSI: 07 62 59 10 70 50 52 F5
+    duration: 10
+    listOfRecordSequenceNumber: listOfRecordSequenceNumber ::= {
+        AddressSequenceNumberList ::= {
+            gsnAddress: 0A 14 1E 28
+            sequenceNumberList: sequenceNumberList ::= {
+                9
+            }
+        }
+    }
+    localSequenceNumber: 00 00 07
+    servedMSISDN: 91 05 61 70 25 55
+    cAMELInformationPDP: CAMELInformationPDP ::= {
+        sCFAddress: 91 05 61 00 00 00
+        serviceKey: 00 00 00 2A
+        defaultTransactionHandling: 0
+        levelOfCAMELService: 40
+    }
+    cellPLMNID: 07 F2 96
+}

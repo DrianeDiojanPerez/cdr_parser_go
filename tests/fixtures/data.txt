@@ -1,0 +1,92 @@
+SGSNPDPRecord ::= {
+    recordType: 18
+    servedIMSI: 07 62 59 10 70 50 52 F5
+    servedIMEI: 53 97 03 60 72 32 73 F0
+    sgsnAddressList: sgsnAddressList ::= {
+        0A 14 1E 28
+    }
+    locationAreaCode: 00 65
+    cellIdentifier: 2E E1
+    chargingID: 123456789
+    ggsnAddressUsed: C0 A8 01 02
+    accessPointNameNI: internet
+    servedPDPAddress: 0A 00 00 07
+    listOfTrafficVolumes: listOfTrafficVolumes ::= {
+        ChangeOfCharCondition ::= {
+            dataVolumeGPRSUplink: 1024
+            dataVolumeGPRSDownlink: 204800
+            changeCondition: 2
+        }
+    }
+    recordOpeningTime: 21 08 11 09 00 00 2D 06 00
+    duration: 600
+    causeForRecClosing: 0
+    recordSequenceNumber: 00 03
+    accessPointNameOI: mnc069.mcc702.gprs
+    servedMSISDN: 91 05 61 70 25 55
+}
+SGWRecord ::= {
+    recordType: 84
+    servedIMSI: 07 62 59 10 70 50 52 F5
+    s-GWAddress: s-GWAddress ::= {
+        AC 10 00 01
+    }
+    chargingID: 987654
+    servingNodeAddress: servingNodeAddress ::= {
+        AC 10 00 09
+    }
+    accessPointNameNI: lte.internet
+    servedPDPPDNAddress: 0A 01 02 03
+    recordOpeningTime: 21 08 11 10 00 00 2D 06 00
+    duration: 1800
+    causeForRecClosing: 16
+    servedMSISDN: 91 05 61 70 25 55
+    servedIMEISV: 53 97 03 60 72 32 73 10
+    p-GWAddressUsed: AC 10 00 0A
+    servingNodePLMNIdentifier: 07 F2 96
+    userLocationInformation: 18 07 F2 96 00 01 07 F2 96 00 00 01 01
+    pDNConnectionID: 42
+    servedPDPPDNAddressExt: FD 00 00 01
+}
+PGWRecord ::= {
+    recordType: 85
+    servedIMSI: 13 00 14 10 32 54 76 F8
+    p-GWAddress: AC 10 00 0A
+    chargingID: 55
+    servingNodeAddress: servingNodeAddress ::= {
+        C6 33 64 01
+    }
+    accessPointNameNI: internet
+    servedPDPPDNAddress: 0A 02 03 04
+    recordOpeningTime: 21 08 12 10 00 00 2D 06 00
+    duration: 60
+    causeForRecClosing: 0
+    servedMSISDN: 91 41 51 55 21 43 F5
+    listOfServiceData: listOfServiceData ::= {
+        ChangeOfServiceCondition ::= {
+            ratingGroup: 100
+            datavolumeFBCUplink: 4096
+            datavolumeFBCDownlink: 8192
+        }
+    }
+    servingNodePLMNIdentifier: 13 00 14
+    p-GWPLMNIdentifier: 07 F2 96
+    startTime: 21 08 12 10 00 01 2D 06 00
+    stopTime: 21 08 12 10 01 01 2D 06 00
+    pDNConnectionID: 7
+}
+PGWRecord ::= {
+    servedIMSI: 07 62 59 10 70 50 52 F5
+    p-GWAddress: AC 10 00 0A
+    servedMSISDN: 91 05 61 70 25 55
+    p-GWPLMNIdentifier: 33 04 90
+    duration: 9
+}
+PGWRecord ::= {
+    servedIMSI: 07 62 59 10 70 50 52 F5
+    servedMSISDN: 91 05 61 70 25 55
+    servingNodePLMNIdentifier: 62 F2 10
+    p-GWPLMNIdentifier: 07 F2 96
+    userLocationInformation: 18 62 F2 10 00 01 62 F2 10 00 00 01 01
+    duration: 3
+}
