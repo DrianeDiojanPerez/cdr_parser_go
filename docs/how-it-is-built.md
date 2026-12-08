@@ -14,6 +14,9 @@ internal/
     errdef/                 errors with a code, 1008 means "try again later"
     env/                    reads and checks environment values
     emailer/                sends mail over SMTP
+    folderevents/           reads the Linux file events of a folder
+    mount/                  tells a local folder from a network one
+    files/                  copy, move and free-name helpers for files
   module/
     cdr/                    turns the bytes of one file into SQL and rows
       core/domain/          Record, Report, Parsed, the column list
@@ -51,7 +54,7 @@ On Ctrl+C or `docker stop` the loop hands out no more files, the workers finish 
 
 ## When a file counts as complete
 
-On a local disk Linux tells the watcher when a file is created, written, closed, renamed or removed. `folder_events.go` reads those events. A file is taken when its writer has closed it and it then stays unchanged for `INCOMING_QUIET_SECONDS`. A transfer that stops for a while in the middle keeps the file open, so the file is not taken early.
+On a local disk Linux tells the watcher when a file is created, written, closed, renamed or removed. The `shared/folderevents` package reads those events. A file is taken when its writer has closed it and it then stays unchanged for `INCOMING_QUIET_SECONDS`. A transfer that stops for a while in the middle keeps the file open, so the file is not taken early.
 
 A writer that dies without closing its file would block it forever. So a file that is still open is taken anyway after 30 times the quiet time with no change, and the log says so.
 
