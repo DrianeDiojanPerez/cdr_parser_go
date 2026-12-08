@@ -8,6 +8,7 @@ import (
 	"cdr_parser_go/internal/config"
 	"cdr_parser_go/internal/module/ingest/adapter/watcher"
 	"cdr_parser_go/internal/module/ingest/core/domain"
+	"cdr_parser_go/internal/shared/files"
 )
 
 func newStore(t *testing.T) (*DiskFileStore, string) {
@@ -30,7 +31,7 @@ func newStore(t *testing.T) (*DiskFileStore, string) {
 func wantExists(t *testing.T, path string, want bool) {
 	t.Helper()
 
-	if exists(path) != want {
+	if files.Exists(path) != want {
 		t.Errorf("%s exists = %v, want %v", path, !want, want)
 	}
 }
