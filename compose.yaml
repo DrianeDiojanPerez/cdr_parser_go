@@ -47,7 +47,9 @@ services:
       - "127.0.0.1:${MAILPIT_PORT:-8026}:8025"
 
   parser: &parser
-    build: .
+    build:
+      context: .
+      target: production
     image: cdr_parser_go
     init: true
     user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
@@ -57,7 +59,7 @@ services:
         condition: service_healthy
       mailpit:
         condition: service_healthy
-    environment:
+    environment: &parser_environment
       LOGGER_LEVEL: ${LOGGER_LEVEL:-info}
       LOGGER_DIRECTORY: /data/logs
       APP_ENVIRONMENT: ${APP_ENVIRONMENT:-development}
@@ -89,6 +91,26 @@ services:
     <<: *parser
     profiles: []
     restart: unless-stopped
+
+  dev:
+    <<: *parser
+    build:
+      context: .
+      target: development
+    image: cdr_parser_go_dev
+    profiles: ["dev"]
+    working_dir: /app
+    environment:
+      <<: *parser_environment
+      # The container runs as your user, which has no home folder in it.
+      GOCACHE: /tmp/go-build
+      GOFLAGS: -buildvcs=false
+    volumes:
+      - .:/app
+      - ./data:/data
+      - ${INCOMING_DIR:-./data/incoming}:/incoming
+      - ${DONE_DIR:-./data/done}:/done
+      - ${FAILED_DIR:-./data/failed}:/failed
 
   sender:
     image: alpine:3
