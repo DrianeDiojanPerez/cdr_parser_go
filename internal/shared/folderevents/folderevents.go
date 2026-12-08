@@ -1,4 +1,4 @@
-package watcher
+package folderevents
 
 import (
 	"bytes"
@@ -21,27 +21,36 @@ const (
 )
 
 var (
-	errEventsLost = errors.New("linux dropped some folder events")
-	errFolderGone = errors.New("the incoming folder is gone or was moved")
+	ErrEventsLost = errors.New("linux dropped some folder events")
+	ErrFolderGone = errors.New("the watched folder is gone or was moved")
 )
 
-type folderEvent struct {
-	path string
-	mask uint32
+type Event struct {
+	Path string
+	Mask uint32
 }
 
-func (e folderEvent) has(mask uint32) bool {
-	return e.mask&mask != 0
+func (e Event) has(mask uint32) bool {
+	return e.Mask&mask != 0
 }
 
-type folderEvents struct {
+// Changed is a create or a write. The writer may still hold the file open.
+func (e Event) Changed() bool { return e.has(changed) }
+
+// Closed is a writer closing the file, or a file renamed or moved in,
+// which nobody is writing to any more.
+func (e Event) Closed() bool { return e.has(closed) }
+
+func (e Event) Gone() bool { return e.has(gone) }
+
+type Watcher struct {
 	source *os.File
-	events chan folderEvent
+	events chan Event
 	errors chan error
 	stop   chan struct{}
 }
 
-func watchFolder(folder string) (*folderEvents, error) {
+func Watch(folder string) (*Watcher, error) {
 	descriptor, err := unix.InotifyInit1(unix.IN_CLOEXEC | unix.IN_NONBLOCK)
 	if err != nil {
 		return nil, fmt.Errorf("cannot start the folder watcher: %w", err)
@@ -57,9 +66,9 @@ func watchFolder(folder string) (*folderEvents, error) {
 		return nil, fmt.Errorf("cannot watch %s: %w", folder, err)
 	}
 
-	watching := &folderEvents{
+	watching := &Watcher{
 		source: source,
-		events: make(chan folderEvent),
+		events: make(chan Event),
 		errors: make(chan error),
 		stop:   make(chan struct{}),
 	}
@@ -69,61 +78,64 @@ func watchFolder(folder string) (*folderEvents, error) {
 	return watching, nil
 }
 
-func (f *folderEvents) close() {
-	close(f.stop)
-	f.source.Close()
+func (w *Watcher) Events() <-chan Event { return w.events }
+func (w *Watcher) Errors() <-chan error { return w.errors }
+
+func (w *Watcher) Close() {
+	close(w.stop)
+	w.source.Close()
 }
 
-func (f *folderEvents) read(folder string) {
-	defer close(f.events)
+func (w *Watcher) read(folder string) {
+	defer close(w.events)
 
 	buffer := make([]byte, eventBufferSize)
 
 	for {
-		size, err := f.source.Read(buffer)
+		size, err := w.source.Read(buffer)
 		if err != nil {
 			if !errors.Is(err, os.ErrClosed) {
-				f.report(err)
+				w.report(err)
 			}
 
 			return
 		}
 
 		for _, event := range eventsIn(buffer[:size], folder) {
-			if !f.pass(event) {
+			if !w.pass(event) {
 				return
 			}
 		}
 	}
 }
 
-func (f *folderEvents) pass(event folderEvent) bool {
+func (w *Watcher) pass(event Event) bool {
 	switch {
 	case event.has(unix.IN_Q_OVERFLOW):
-		return f.report(errEventsLost)
+		return w.report(ErrEventsLost)
 	case event.has(unix.IN_IGNORED):
-		return f.report(errFolderGone)
+		return w.report(ErrFolderGone)
 	}
 
 	select {
-	case f.events <- event:
+	case w.events <- event:
 		return true
-	case <-f.stop:
+	case <-w.stop:
 		return false
 	}
 }
 
-func (f *folderEvents) report(err error) bool {
+func (w *Watcher) report(err error) bool {
 	select {
-	case f.errors <- err:
+	case w.errors <- err:
 		return true
-	case <-f.stop:
+	case <-w.stop:
 		return false
 	}
 }
 
-func eventsIn(data []byte, folder string) []folderEvent {
-	var events []folderEvent
+func eventsIn(data []byte, folder string) []Event {
+	var events []Event
 
 	// Linux writes each event as 16 fixed bytes, which are the watch, the
 	// mask, a cookie and the name length, and then the name, padded with
@@ -140,7 +152,7 @@ func eventsIn(data []byte, folder string) []folderEvent {
 		name, _, _ := bytes.Cut(data[:nameLength], []byte{0})
 		data = data[nameLength:]
 
-		events = append(events, folderEvent{path: filepath.Join(folder, string(name)), mask: mask})
+		events = append(events, Event{Path: filepath.Join(folder, string(name)), Mask: mask})
 	}
 
 	return events

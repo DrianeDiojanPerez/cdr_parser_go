@@ -1,14 +1,12 @@
 package watcher
 
 import (
-	"encoding/binary"
 	"os"
 	"path/filepath"
-	"slices"
 	"testing"
 	"time"
 
-	"golang.org/x/sys/unix"
+	"cdr_parser_go/internal/shared/mount"
 )
 
 const (
@@ -23,15 +21,15 @@ var testTiming = Timing{Quiet: quiet, PollEvery: 100 * time.Millisecond, CloseLi
 func watchWithEvents(t *testing.T, folder string) *Incoming {
 	t.Helper()
 
-	kind := KindOfFolder(folder)
-	if kind.Place != Local {
+	kind := mount.KindOfFolder(folder)
+	if kind.Place != mount.Local {
 		t.Skipf("the temp folder must be on a local disk for this test, it is %v", kind)
 	}
 
 	return watchAs(t, folder, kind)
 }
 
-func watchAs(t *testing.T, folder string, kind FolderKind) *Incoming {
+func watchAs(t *testing.T, folder string, kind mount.Kind) *Incoming {
 	t.Helper()
 
 	incoming, err := WatchAs(folder, kind, testTiming)
@@ -168,30 +166,6 @@ func TestAFileThatIsNeverClosedIsTakenAfterTheCloseLimit(t *testing.T) {
 	}
 }
 
-func TestEventsAreReadFromWhatLinuxWrites(t *testing.T) {
-	one := func(mask uint32, name string, padding int) []byte {
-		event := make([]byte, 16, 16+len(name)+padding)
-		binary.NativeEndian.PutUint32(event[4:], mask)
-		binary.NativeEndian.PutUint32(event[12:], uint32(len(name)+padding))
-
-		return append(append(event, name...), make([]byte, padding)...)
-	}
-
-	data := append(one(unix.IN_CREATE, "a.dat", 3), one(unix.IN_CLOSE_WRITE, "b.dat", 11)...)
-	// A last event that is cut off must not be read past its end.
-	data = append(data, one(unix.IN_MODIFY, "c.dat", 3)[:20]...)
-
-	got := eventsIn(data, "/in")
-	want := []folderEvent{
-		{path: "/in/a.dat", mask: unix.IN_CREATE},
-		{path: "/in/b.dat", mask: unix.IN_CLOSE_WRITE},
-	}
-
-	if !slices.Equal(got, want) {
-		t.Fatalf("got %v, want %v", got, want)
-	}
-}
-
 func TestAFileOpenedAgainDuringACopyIsGivenOnce(t *testing.T) {
 	folder := t.TempDir()
 	incoming := watchWithEvents(t, folder)
@@ -277,7 +251,7 @@ func TestAFileThatIsRemovedWhileItWaitsIsNotTaken(t *testing.T) {
 
 func TestANetworkFolderIsLookedAtAgainAndAgainUntilAFileIsQuiet(t *testing.T) {
 	folder := t.TempDir()
-	incoming := watchAs(t, folder, FolderKind{Place: Network, FileSystem: "nfs4"})
+	incoming := watchAs(t, folder, mount.Kind{Place: mount.Network, FileSystem: "nfs4"})
 
 	if incoming.UsesEvents() {
 		t.Fatal("a network folder must not use events")

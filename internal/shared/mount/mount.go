@@ -1,11 +1,10 @@
-package watcher
+package mount
 
 import (
 	"os"
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 )
 
 const mountTable = "/proc/self/mountinfo"
@@ -18,7 +17,7 @@ var fileSystemsWithoutEvents = []string{
 	"vboxsf", "drvfs",
 }
 
-type FolderKind struct {
+type Kind struct {
 	Place      Place
 	FileSystem string
 }
@@ -31,7 +30,7 @@ const (
 	Network
 )
 
-func (k FolderKind) String() string {
+func (k Kind) String() string {
 	switch k.Place {
 	case Local:
 		return "local " + k.FileSystem
@@ -74,7 +73,7 @@ func partsOf(path string) int {
 	return len(strings.FieldsFunc(path, func(letter rune) bool { return letter == '/' }))
 }
 
-func FileSystemInMountTable(table string, folder string) (string, bool) {
+func FileSystemInTable(table string, folder string) (string, bool) {
 	var (
 		found      string
 		foundParts = -1
@@ -100,44 +99,28 @@ func FileSystemInMountTable(table string, folder string) (string, bool) {
 	return found, foundParts >= 0
 }
 
-func KindOfFileSystem(fileSystem string) FolderKind {
+func KindOfFileSystem(fileSystem string) Kind {
 	hasNoEvents := slices.Contains(fileSystemsWithoutEvents, fileSystem) ||
 		fileSystem == "fuse" ||
 		strings.HasPrefix(fileSystem, "fuse.")
 
 	if hasNoEvents {
-		return FolderKind{Place: Network, FileSystem: fileSystem}
+		return Kind{Place: Network, FileSystem: fileSystem}
 	}
 
-	return FolderKind{Place: Local, FileSystem: fileSystem}
+	return Kind{Place: Local, FileSystem: fileSystem}
 }
 
-func KindOfFolder(folder string) FolderKind {
+func KindOfFolder(folder string) Kind {
 	table, err := os.ReadFile(mountTable)
 	if err != nil {
-		return FolderKind{}
+		return Kind{}
 	}
 
-	fileSystem, found := FileSystemInMountTable(string(table), folder)
+	fileSystem, found := FileSystemInTable(string(table), folder)
 	if !found {
-		return FolderKind{}
+		return Kind{}
 	}
 
 	return KindOfFileSystem(fileSystem)
-}
-
-type Timing struct {
-	Quiet     time.Duration
-	PollEvery time.Duration
-	// How long a file may stay open with no change before it is taken
-	// without waiting for its writer to close it.
-	CloseLimit time.Duration
-}
-
-func TimingFor(kind FolderKind, quiet time.Duration) Timing {
-	if kind.Place == Local {
-		return Timing{Quiet: quiet, PollEvery: quiet, CloseLimit: quiet * 30}
-	}
-
-	return Timing{Quiet: quiet * 6, PollEvery: quiet, CloseLimit: quiet * 6}
 }

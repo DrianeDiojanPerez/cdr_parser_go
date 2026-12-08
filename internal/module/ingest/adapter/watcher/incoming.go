@@ -7,6 +7,9 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"cdr_parser_go/internal/shared/folderevents"
+	"cdr_parser_go/internal/shared/mount"
 )
 
 type waitingFile struct {
@@ -28,7 +31,7 @@ type Incoming struct {
 	// file back while it is still being loaded.
 	taken map[string]fileState
 	// Nil on a folder that gives no events.
-	watching *folderEvents
+	watching *folderevents.Watcher
 }
 
 func Watch(folder string, quiet time.Duration) (*Incoming, error) {
@@ -41,12 +44,12 @@ func Watch(folder string, quiet time.Duration) (*Incoming, error) {
 		return nil, fmt.Errorf("cannot open the incoming folder %s: %w", folder, err)
 	}
 
-	kind := KindOfFolder(folder)
+	kind := mount.KindOfFolder(folder)
 
 	return WatchAs(folder, kind, TimingFor(kind, quiet))
 }
 
-func WatchAs(folder string, kind FolderKind, timing Timing) (*Incoming, error) {
+func WatchAs(folder string, kind mount.Kind, timing Timing) (*Incoming, error) {
 	incoming := &Incoming{
 		folder:  folder,
 		timing:  timing,
@@ -54,8 +57,8 @@ func WatchAs(folder string, kind FolderKind, timing Timing) (*Incoming, error) {
 		taken:   make(map[string]fileState),
 	}
 
-	if kind.Place == Local {
-		watching, err := watchFolder(folder)
+	if kind.Place == mount.Local {
+		watching, err := folderevents.Watch(folder)
 		if err != nil {
 			return nil, err
 		}
@@ -83,18 +86,18 @@ func WatchAs(folder string, kind FolderKind, timing Timing) (*Incoming, error) {
 
 func (i *Incoming) Close() {
 	if i.watching != nil {
-		i.watching.close()
+		i.watching.Close()
 	}
 }
 
 // Events and Errors give nil on a folder with no events. A nil channel
 // never delivers, which is what a select needs there.
-func (i *Incoming) Events() <-chan folderEvent {
+func (i *Incoming) Events() <-chan folderevents.Event {
 	if i.watching == nil {
 		return nil
 	}
 
-	return i.watching.events
+	return i.watching.Events()
 }
 
 func (i *Incoming) Errors() <-chan error {
@@ -102,7 +105,7 @@ func (i *Incoming) Errors() <-chan error {
 		return nil
 	}
 
-	return i.watching.errors
+	return i.watching.Errors()
 }
 
 func (i *Incoming) UsesEvents() bool {
@@ -181,21 +184,21 @@ func (i *Incoming) LookAtFolder() error {
 	return nil
 }
 
-func (i *Incoming) Apply(event folderEvent) {
-	slog.Debug("folder event", "mask", event.mask, "path", event.path)
+func (i *Incoming) Apply(event folderevents.Event) {
+	slog.Debug("folder event", "mask", event.Mask, "path", event.Path)
 
 	switch {
-	case event.has(gone):
-		delete(i.waiting, event.path)
-	case event.has(closed):
-		i.noteChange(event.path, false)
-	case event.has(changed):
-		i.noteChange(event.path, true)
+	case event.Gone():
+		delete(i.waiting, event.Path)
+	case event.Closed():
+		i.noteChange(event.Path, false)
+	case event.Changed():
+		i.noteChange(event.Path, true)
 	}
 }
 
 func (i *Incoming) ApplyError(err error) error {
-	if errors.Is(err, errEventsLost) {
+	if errors.Is(err, folderevents.ErrEventsLost) {
 		slog.Warn("some folder events were lost, looking at the whole folder again")
 	} else {
 		slog.Warn("folder watcher reported a problem", "error", err)
