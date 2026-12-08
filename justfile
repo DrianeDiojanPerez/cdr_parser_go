@@ -45,3 +45,13 @@ lint:
 # Build the parser on this machine without Docker
 build:
     go build -o bin/cdr_parser ./cmd/cdr_parser
+
+# Run the watcher in Docker with air: after every edit it runs the tests, builds and starts again
+dev:
+    docker compose stop watcher
+    docker compose up dev
+
+# The same, building the dev image again first (after a change to go.mod)
+dev-build:
+    docker compose stop watcher
+    docker compose up --build dev

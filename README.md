@@ -47,6 +47,14 @@ go build -o bin/cdr_parser ./cmd/cdr_parser
 
 With no arguments it watches the incoming folder. Ctrl+C stops it after the files that are being loaded are finished.
 
+## Work on the code
+
+```
+just dev
+```
+
+This runs the watcher in Docker with [air](https://github.com/air-verse/air). After every edit to a Go file it runs the tests, builds the parser and starts it again. If a test fails, the last good build keeps running until the tests pass. It stops the normal watcher first, so two watchers never share the incoming folder. `just up` brings the normal one back.
+
 ## Ports
 
 The ClickHouse page is on port 8124 and the Mailpit page on 8026. Change them with `CLICKHOUSE_HTTP_PORT` and `MAILPIT_PORT` in `.env`.

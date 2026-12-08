@@ -17,6 +17,7 @@ help:
 	@echo "  make test    run the tests"
 	@echo "  make lint    check the code with go vet and gofmt"
 	@echo "  make build   build the parser on this machine without Docker"
+	@echo "  make dev     run the watcher in Docker with air: test, build and start again after every edit"
 
 .PHONY: up
 up:
@@ -61,3 +62,8 @@ lint:
 .PHONY: build
 build:
 	@go build -o bin/cdr_parser ./cmd/cdr_parser
+
+.PHONY: dev
+dev:
+	@docker compose stop watcher
+	@docker compose up dev
