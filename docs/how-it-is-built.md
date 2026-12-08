@@ -49,6 +49,16 @@ There are two places with goroutines.
 
 On Ctrl+C or `docker stop` the loop hands out no more files, the workers finish the files they have, and the program ends.
 
+## When a file counts as complete
+
+On a local disk Linux tells the watcher when a file is created, written, closed, renamed or removed. `folder_events.go` reads those events. A file is taken when its writer has closed it and it then stays unchanged for `INCOMING_QUIET_SECONDS`. A transfer that stops for a while in the middle keeps the file open, so the file is not taken early.
+
+A writer that dies without closing its file would block it forever. So a file that is still open is taken anyway after 30 times the quiet time with no change, and the log says so.
+
+A network folder (NFS, SMB, sshfs) gives no events. There the watcher lists the folder every `INCOMING_QUIET_SECONDS` and takes a file when its size has stayed the same for 6 times that long.
+
+The watcher runs on Linux only, because the events and the mount table check are Linux ones.
+
 ## Libraries
 
 | For | Library |
@@ -57,7 +67,7 @@ On Ctrl+C or `docker stop` the loop hands out no more files, the workers finish 
 | Arguments | `flag` (in Go itself) |
 | `.env` file | `github.com/joho/godotenv` |
 | Mail | `gopkg.in/mail.v2` |
-| Folder events | `github.com/fsnotify/fsnotify` |
+| Folder events | `golang.org/x/sys/unix`, to read the Linux file events (inotify) |
 | ClickHouse | `github.com/ClickHouse/clickhouse-go/v2` |
 
 The BER decoder, the text reader and the mount table check are written by hand.
