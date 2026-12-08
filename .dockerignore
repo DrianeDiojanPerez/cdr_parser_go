@@ -1,0 +1,8 @@
+bin
+data
+storage
+tests
+docs
+tools
+.env
+.git

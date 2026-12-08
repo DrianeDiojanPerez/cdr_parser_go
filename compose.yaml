@@ -1,0 +1,108 @@
+name: cdr_parser_go
+
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.8
+    restart: unless-stopped
+    environment:
+      CLICKHOUSE_DB: ${CLICKHOUSE_DB:-cdr}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-cdr}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?set CLICKHOUSE_PASSWORD in .env}
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+      - clickhouse_logs:/var/log/clickhouse-server
+    ports:
+      - "127.0.0.1:${CLICKHOUSE_HTTP_PORT:-8124}:8123"
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "--user", "${CLICKHOUSE_USER:-cdr}", "--password", "${CLICKHOUSE_PASSWORD}", "--query", "SELECT 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  client:
+    image: clickhouse/clickhouse-server:26.8
+    profiles: ["tools"]
+    entrypoint: []
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    environment:
+      CLICKHOUSE_HOST: clickhouse
+      CLICKHOUSE_DB: ${CLICKHOUSE_DB:-cdr}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-cdr}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+    volumes:
+      - ./data:/data:ro
+      - ./docker/load.sh:/opt/cdr_parser/load.sh:ro
+      - ./docker/create_table.sql:/opt/cdr_parser/create_table.sql:ro
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8026}:8025"
+
+  parser: &parser
+    build: .
+    image: cdr_parser_go
+    init: true
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    profiles: ["run"]
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+    environment:
+      LOGGER_LEVEL: ${LOGGER_LEVEL:-info}
+      LOGGER_DIRECTORY: /data/logs
+      APP_ENVIRONMENT: ${APP_ENVIRONMENT:-development}
+      REPORT_FILE: ${REPORT_FILE:-}
+      TABLE_NAME: ${TABLE_NAME:-cdrtable_082021}
+      CLICKHOUSE_HOST: clickhouse
+      CLICKHOUSE_DB: ${CLICKHOUSE_DB:-cdr}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-cdr}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      INCOMING_DIR: /incoming
+      DONE_DIR: /done
+      FAILED_DIR: /failed
+      INCOMING_QUIET_SECONDS: ${INCOMING_QUIET_SECONDS:-10}
+      PARALLEL_FILES: ${PARALLEL_FILES:-8}
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_USER: ${MAIL_USER:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_TLS: ${MAIL_TLS:-none}
+      MAIL_FROM: ${MAIL_FROM:-cdr-parser@localhost}
+      MAIL_TO: ${MAIL_TO:-}
+    volumes:
+      - ./data:/data
+      - ${INCOMING_DIR:-./data/incoming}:/incoming
+      - ${DONE_DIR:-./data/done}:/done
+      - ${FAILED_DIR:-./data/failed}:/failed
+
+  watcher:
+    <<: *parser
+    profiles: []
+    restart: unless-stopped
+
+  sender:
+    image: alpine:3
+    init: true
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    profiles: ["test"]
+    entrypoint: ["sh", "/usr/local/bin/send"]
+    environment:
+      SEND_KB_PER_SECOND: ${SEND_KB_PER_SECOND:-512}
+    volumes:
+      - ./data/outbox:/outbox
+      - ${INCOMING_DIR:-./data/incoming}:/incoming
+      - ./docker/send.sh:/usr/local/bin/send:ro
+
+volumes:
+  clickhouse_data:
+  clickhouse_logs:
