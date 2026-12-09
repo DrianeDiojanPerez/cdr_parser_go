@@ -21,7 +21,7 @@ func fixture(t *testing.T, name string) []byte {
 }
 
 // Each .bin file was put together by hand from the tag tables in the ZXUN CG
-// document (see make_binary_fixtures.py). The _decoded.txt file next to it
+// document (see tools/makefixtures). The _decoded.txt file next to it
 // holds the text it must give.
 func TestBinaryRecordsMatch(t *testing.T) {
 	cases := []struct {

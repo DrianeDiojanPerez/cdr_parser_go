@@ -24,7 +24,7 @@ func fixture(t *testing.T, name string) []byte {
 }
 
 // Each .bin file was put together by hand from the tag tables in the ZXUN CG
-// document (see make_binary_fixtures.py). The _decoded.txt and _decoded.sql
+// document (see tools/makefixtures). The _decoded.txt and _decoded.sql
 // files next to it hold the text and the SQL it must give.
 func TestBinaryFilesGiveTheExpectedTextAndSQL(t *testing.T) {
 	for _, name := range []string{"data", "binary_edge", "voice"} {
