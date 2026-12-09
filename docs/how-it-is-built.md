@@ -17,6 +17,7 @@ internal/
     folderevents/           reads the Linux file events of a folder
     mount/                  tells a local folder from a network one
     files/                  copy, move and free-name helpers for files
+    ber/                    reads BER tags, lengths and values, knows nothing about CDRs
   module/
     cdr/                    turns the bytes of one file into SQL and rows
       core/domain/          Record, Report, Parsed, the column list
@@ -74,3 +75,5 @@ The watcher runs on Linux only, because the events and the mount table check are
 | ClickHouse | `github.com/ClickHouse/clickhouse-go/v2` |
 
 The BER decoder, the text reader and the mount table check are written by hand.
+
+The parser builds the rows in the ClickHouse `RowBinary` format. The ClickHouse library has no way to send that block as it is, so the loader splits it back into columns and sends the values column by column.
