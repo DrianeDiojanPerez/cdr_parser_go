@@ -4,6 +4,8 @@
 
 package binary
 
+import "cdr_parser_go/internal/shared/ber"
+
 type order uint8
 
 const (
@@ -67,15 +69,15 @@ func oneOf(choices []field) kind {
 }
 
 func member(number uint32, name string, kind kind) field {
-	return field{class: context, number: number, name: name, kind: kind}
+	return field{class: ber.Context, number: number, name: name, kind: kind}
 }
 
 func required(number uint32, name string, kind kind) field {
-	return field{class: context, number: number, name: name, kind: kind, required: true}
+	return field{class: ber.Context, number: number, name: name, kind: kind, required: true}
 }
 
 func item(number uint32, kind kind) field {
-	return field{class: universal, number: number, kind: kind}
+	return field{class: ber.Universal, number: number, kind: kind}
 }
 
 const (

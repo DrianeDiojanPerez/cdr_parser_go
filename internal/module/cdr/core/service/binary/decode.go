@@ -9,6 +9,8 @@ import (
 	"math"
 	"strconv"
 	"strings"
+
+	"cdr_parser_go/internal/shared/ber"
 )
 
 const (
@@ -79,11 +81,11 @@ func hexForNote(bytes []byte) string {
 	return hex.String()
 }
 
-func hasTag(f *field, t *tlv) bool {
-	return f.class == t.class && f.number == t.number
+func hasTag(f *field, t *ber.Value) bool {
+	return f.class == t.Class && f.number == t.Number
 }
 
-func findField(fields []field, t *tlv) *field {
+func findField(fields []field, t *ber.Value) *field {
 	for index := range fields {
 		if hasTag(&fields[index], t) {
 			return &fields[index]
@@ -206,8 +208,8 @@ func (w *textWriter) joinPieces(name string, pieceTag uint32, content []byte, de
 	pos := 0
 
 	for pos < len(content) {
-		piece, err := readTLV(content, pos)
-		readable := err == nil && piece.class == universal && piece.number == pieceTag &&
+		piece, err := ber.Read(content, pos)
+		readable := err == nil && piece.Class == ber.Universal && piece.Number == pieceTag &&
 			depth < deepestSplitOfBytes
 
 		if !readable {
@@ -218,11 +220,11 @@ func (w *textWriter) joinPieces(name string, pieceTag uint32, content []byte, de
 			break
 		}
 
-		pos = piece.next
+		pos = piece.Next
 
 		switch {
-		case piece.constructed:
-			inner, err := w.joinPieces(name, pieceTag, piece.content, depth+1)
+		case piece.Constructed:
+			inner, err := w.joinPieces(name, pieceTag, piece.Content, depth+1)
 			if err != nil {
 				return nil, err
 			}
@@ -234,8 +236,8 @@ func (w *textWriter) joinPieces(name string, pieceTag uint32, content []byte, de
 			var unused byte
 			var bits []byte
 
-			if len(piece.content) > 0 {
-				unused, bits = piece.content[0], piece.content[1:]
+			if len(piece.Content) > 0 {
+				unused, bits = piece.Content[0], piece.Content[1:]
 			}
 
 			if len(joined) == 0 {
@@ -246,20 +248,20 @@ func (w *textWriter) joinPieces(name string, pieceTag uint32, content []byte, de
 
 			joined = append(joined, bits...)
 		default:
-			joined = append(joined, piece.content...)
+			joined = append(joined, piece.Content...)
 		}
 	}
 
 	return joined, nil
 }
 
-func (w *textWriter) readParts(parent string, content []byte) ([]tlv, error) {
-	var parts []tlv
+func (w *textWriter) readParts(parent string, content []byte) ([]ber.Value, error) {
+	var parts []ber.Value
 
 	pos := 0
 
 	for pos < len(content) {
-		part, err := readTLV(content, pos)
+		part, err := ber.Read(content, pos)
 		if err != nil {
 			problem := w.problem(parent + " could not be read to the end: " + err.Error())
 			if problem != nil {
@@ -269,14 +271,14 @@ func (w *textWriter) readParts(parent string, content []byte) ([]tlv, error) {
 			break
 		}
 
-		pos = part.next
+		pos = part.Next
 		parts = append(parts, part)
 	}
 
 	return parts, nil
 }
 
-func (w *textWriter) sortIntoMembers(name string, order order, fields []field, parts []tlv) ([]int, error) {
+func (w *textWriter) sortIntoMembers(name string, order order, fields []field, parts []ber.Value) ([]int, error) {
 	found := make([]int, len(fields))
 
 	for index := range found {
@@ -306,7 +308,7 @@ func (w *textWriter) sortIntoMembers(name string, order order, fields []field, p
 		if index < 0 {
 			err := w.problem(fmt.Sprintf(
 				"field with tag %s inside %s is not in the layout or is out of place, %s",
-				part.tagName(), name, hexForNote(part.content),
+				part.TagName(), name, hexForNote(part.Content),
 			))
 			if err != nil {
 				return nil, err
@@ -403,7 +405,7 @@ func (w *textWriter) writeList(name string, items []field, content []byte, level
 
 		err := w.problem(fmt.Sprintf(
 			"item with tag %s inside %s is not in the layout, %s",
-			part.tagName(), name, hexForNote(part.content),
+			part.TagName(), name, hexForNote(part.Content),
 		))
 		if err != nil {
 			return err
@@ -419,7 +421,7 @@ func (w *textWriter) writeList(name string, items []field, content []byte, level
 func (w *textWriter) writeChoice(name string, choices []field, content []byte, level int) error {
 	var choice *field
 
-	inner, err := readTLV(content, 0)
+	inner, err := ber.Read(content, 0)
 	if err == nil {
 		choice = findField(choices, &inner)
 	}
@@ -435,7 +437,7 @@ func (w *textWriter) writeChoice(name string, choices []field, content []byte, l
 		return nil
 	}
 
-	if inner.next != len(content) {
+	if inner.Next != len(content) {
 		if err := w.problem(name + " holds more than its one choice"); err != nil {
 			return err
 		}
@@ -444,16 +446,16 @@ func (w *textWriter) writeChoice(name string, choices []field, content []byte, l
 	return w.writeValue(choice, &inner, level)
 }
 
-func (w *textWriter) writeValue(f *field, t *tlv, level int) error {
+func (w *textWriter) writeValue(f *field, t *ber.Value, level int) error {
 	kindType := f.kind.kindType
 	mustHoldValues := holdsOtherValues(kindType)
 	isByteString := kindType == hexKind || kindType == textKind || kindType == bitsKind
 	// The form of the tag that wraps a choice is not checked, only the
 	// form of the choice inside it.
 	isWrappedChoice := kindType == oneOfKind
-	content := t.content
+	content := t.Content
 
-	if w.strict && t.constructed && isByteString {
+	if w.strict && t.Constructed && isByteString {
 		pieceTag := uint32(octetStringTag)
 
 		switch kindType {
@@ -463,13 +465,13 @@ func (w *textWriter) writeValue(f *field, t *tlv, level int) error {
 			pieceTag = textStringTag
 		}
 
-		joined, err := w.joinPieces(f.name, pieceTag, t.content, 0)
+		joined, err := w.joinPieces(f.name, pieceTag, t.Content, 0)
 		if err != nil {
 			return err
 		}
 
 		content = joined
-	} else if w.strict && t.constructed != mustHoldValues && !isWrappedChoice {
+	} else if w.strict && t.Constructed != mustHoldValues && !isWrappedChoice {
 		return errors.New(f.name + " has the wrong form for its type")
 	}
 
@@ -517,13 +519,13 @@ func (w *textWriter) writeValue(f *field, t *tlv, level int) error {
 	return nil
 }
 
-func nameOfRecordNotLoaded(t *tlv) (string, bool) {
-	if t.class != context {
+func nameOfRecordNotLoaded(t *ber.Value) (string, bool) {
+	if t.Class != ber.Context {
 		return "", false
 	}
 
 	for _, record := range recordsNotLoaded {
-		if record.number == t.number {
+		if record.number == t.Number {
 			return record.name, true
 		}
 	}
@@ -531,19 +533,19 @@ func nameOfRecordNotLoaded(t *tlv) (string, bool) {
 	return "", false
 }
 
-func recordTypeNumber(record *tlv) (int64, bool) {
+func recordTypeNumber(record *ber.Value) (int64, bool) {
 	pos := 0
 
 	for {
-		part, err := readTLV(record.content, pos)
+		part, err := ber.Read(record.Content, pos)
 		if err != nil {
 			return 0, false
 		}
 
-		if part.class == context && part.number == 0 {
+		if part.Class == ber.Context && part.Number == 0 {
 			var total int64
 
-			for _, b := range part.content {
+			for _, b := range part.Content {
 				if total > math.MaxInt64/256 {
 					return 0, false
 				}
@@ -560,7 +562,7 @@ func recordTypeNumber(record *tlv) (int64, bool) {
 			return total, true
 		}
 
-		pos = part.next
+		pos = part.Next
 	}
 }
 
@@ -569,7 +571,7 @@ func recordTypeNumber(record *tlv) (int64, bool) {
 // type, 18 for SGSNPDPRecord and 19 for GGSNPDPRecord. A file holds one kind
 // only, so the first record decides for the whole file.
 func isDataFile(data []byte) bool {
-	first, err := readTLV(data, 0)
+	first, err := ber.Read(data, 0)
 	if err != nil {
 		return false
 	}
@@ -606,7 +608,7 @@ func DecodeBinaryToText(input []byte, onBadRecord OnBadRecord) DecodedBinary {
 	}
 
 	for pos < len(data) {
-		value, err := readTLV(data, pos)
+		value, err := ber.Read(data, pos)
 		if err != nil {
 			writer.notes = append(writer.notes, stopped(err.Error()))
 			stoppedEarly = true
@@ -638,21 +640,21 @@ func DecodeBinaryToText(input []byte, onBadRecord OnBadRecord) DecodedBinary {
 		} else if name, ok := nameOfRecordNotLoaded(&value); ok && isData {
 			writer.notes = append(writer.notes, fmt.Sprintf(
 				"%s (tag %s) at byte %d is not loaded, %d bytes skipped",
-				name, value.tagName(), pos, value.next-pos,
+				name, value.TagName(), pos, value.Next-pos,
 			))
 		} else if keepGoing {
 			writer.notes = append(writer.notes, fmt.Sprintf(
 				"tag %s at byte %d is not a known record type, %d bytes skipped, %s",
-				value.tagName(), pos, value.next-pos, hexForNote(value.content),
+				value.TagName(), pos, value.Next-pos, hexForNote(value.Content),
 			))
 		} else {
-			writer.notes = append(writer.notes, stopped("tag "+value.tagName()+" is not a known record type"))
+			writer.notes = append(writer.notes, stopped("tag "+value.TagName()+" is not a known record type"))
 			stoppedEarly = true
 
 			break
 		}
 
-		pos = value.next
+		pos = value.Next
 	}
 
 	return DecodedBinary{
