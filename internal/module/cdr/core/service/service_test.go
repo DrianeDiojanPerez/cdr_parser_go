@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"cdr_parser_go/internal/module/cdr/core/domain"
+	"cdr_parser_go/internal/testcdr"
 )
 
 const root = "../../../../../"
@@ -23,25 +24,33 @@ func fixture(t *testing.T, name string) []byte {
 	return content
 }
 
-// Each .bin file was put together by hand from the tag tables in the ZXUN CG
-// document (see tools/makefixtures). The _decoded.txt and _decoded.sql
-// files next to it hold the text and the SQL it must give.
-func TestBinaryFilesGiveTheExpectedTextAndSQL(t *testing.T) {
-	for _, name := range []string{"data", "binary_edge", "voice"} {
-		parsed := ParseCdrFile(fixture(t, name+".bin"), []byte(name+"_decoded.txt"), domain.DefaultTable)
+type namedInput struct {
+	name  string
+	input []byte
+}
 
-		if !bytes.Equal(parsed.DecodedText, fixture(t, name+"_decoded.txt")) {
-			t.Errorf("%s: the decoded text differs", name)
+// The _decoded.txt and _decoded.sql files of each input hold the text and
+// the SQL it must give.
+func TestBinaryFilesGiveTheExpectedTextAndSQL(t *testing.T) {
+	for _, c := range []namedInput{
+		{"data", testcdr.Data()},
+		{"binary_edge", testcdr.BinaryEdge()},
+		{"voice", testcdr.Voice()},
+	} {
+		parsed := ParseCdrFile(c.input, []byte(c.name+"_decoded.txt"), domain.DefaultTable)
+
+		if !bytes.Equal(parsed.DecodedText, fixture(t, c.name+"_decoded.txt")) {
+			t.Errorf("%s: the decoded text differs", c.name)
 		}
 
-		if !bytes.Equal(parsed.SQL, fixture(t, name+"_decoded.sql")) {
-			t.Errorf("%s: the SQL differs", name)
+		if !bytes.Equal(parsed.SQL, fixture(t, c.name+"_decoded.sql")) {
+			t.Errorf("%s: the SQL differs", c.name)
 		}
 	}
 }
 
 func TestStrictModeStopsAtAnUnknownField(t *testing.T) {
-	parsed := ParseCdrFileStrict(fixture(t, "voice_stops.bin"), []byte("in.bin"), domain.DefaultTable)
+	parsed := ParseCdrFileStrict(testcdr.VoiceStops(), []byte("in.bin"), domain.DefaultTable)
 	notes := strings.Join(parsed.Report.BinaryNotes, "\n")
 
 	if !bytes.Equal(parsed.DecodedText, fixture(t, "voice_stops_decoded.txt")) {
@@ -54,7 +63,7 @@ func TestStrictModeStopsAtAnUnknownField(t *testing.T) {
 }
 
 func TestAFileWithItsEndMissingIsMarkedAsCutShort(t *testing.T) {
-	whole := fixture(t, "voice.bin")
+	whole := testcdr.Voice()
 	fromWhole := ParseCdrFile(whole, []byte("in.bin"), domain.DefaultTable)
 	fromCut := ParseCdrFile(whole[:len(whole)-40], []byte("in.bin"), domain.DefaultTable)
 
@@ -68,7 +77,7 @@ func TestAFileWithItsEndMissingIsMarkedAsCutShort(t *testing.T) {
 }
 
 func TestAnUnknownFieldIsNotedAndTheRestOfTheFileStillLoads(t *testing.T) {
-	parsed := ParseCdrFile(fixture(t, "voice_stops.bin"), []byte("in.bin"), domain.DefaultTable)
+	parsed := ParseCdrFile(testcdr.VoiceStops(), []byte("in.bin"), domain.DefaultTable)
 	notes := strings.Join(parsed.Report.BinaryNotes, "\n")
 	report := parsed.Report.Render("in.bin", parsed.Records)
 
@@ -85,7 +94,7 @@ func TestAnUnknownFieldIsNotedAndTheRestOfTheFileStillLoads(t *testing.T) {
 }
 
 func TestBinaryProblemsAreNotedInTheReport(t *testing.T) {
-	parsed := ParseCdrFile(fixture(t, "binary_edge.bin"), []byte("in.bin"), domain.DefaultTable)
+	parsed := ParseCdrFile(testcdr.BinaryEdge(), []byte("in.bin"), domain.DefaultTable)
 	notes := strings.Join(parsed.Report.BinaryNotes, "\n")
 
 	if parsed.Records != 2 {
@@ -152,12 +161,17 @@ func wantAllCoresMatchOneCore(t *testing.T, input []byte) {
 }
 
 func TestParsingOnAllCoresGivesTheSameAsOnOneCore(t *testing.T) {
-	for _, name := range []string{"voice.bin", "voice_stops.bin", "data.bin", "binary_edge.bin"} {
-		many := bytes.Repeat(fixture(t, name), 400)
+	for _, c := range []namedInput{
+		{"voice", testcdr.Voice()},
+		{"voice_stops", testcdr.VoiceStops()},
+		{"data", testcdr.Data()},
+		{"binary_edge", testcdr.BinaryEdge()},
+	} {
+		many := bytes.Repeat(c.input, 400)
 		parsed := ParseCdrFile(many, []byte("in.bin"), domain.DefaultTable)
 
 		if parsed.Records <= 700 {
-			t.Errorf("%s gave %d records", name, parsed.Records)
+			t.Errorf("%s gave %d records", c.name, parsed.Records)
 		}
 
 		wantAllCoresMatchOneCore(t, many)
@@ -165,7 +179,7 @@ func TestParsingOnAllCoresGivesTheSameAsOnOneCore(t *testing.T) {
 }
 
 func TestParsingDamagedFilesOnAllCoresGivesTheSameAsOnOneCore(t *testing.T) {
-	original := bytes.Repeat(fixture(t, "voice_stops.bin"), 200)
+	original := bytes.Repeat(testcdr.VoiceStops(), 200)
 	seed := uint32(23)
 
 	for round := range 40 {
@@ -189,7 +203,7 @@ func TestParsingDamagedFilesOnAllCoresGivesTheSameAsOnOneCore(t *testing.T) {
 }
 
 func TestRowsForClickhouseHoldTheSameValuesAsTheSQL(t *testing.T) {
-	parsed := ParseCdrFile(fixture(t, "voice.bin"), []byte("voice.bin"), domain.DefaultTable)
+	parsed := ParseCdrFile(testcdr.Voice(), []byte("voice.bin"), domain.DefaultTable)
 
 	columns, err := domain.ColumnsFromRowBinary(parsed.RowBinary)
 	if err != nil {
@@ -235,7 +249,7 @@ func TestALongValueKeepsItsLength(t *testing.T) {
 }
 
 func TestRowsThatAreCutGiveAnError(t *testing.T) {
-	parsed := ParseCdrFile(fixture(t, "voice.bin"), []byte("voice.bin"), domain.DefaultTable)
+	parsed := ParseCdrFile(testcdr.Voice(), []byte("voice.bin"), domain.DefaultTable)
 
 	for _, cut := range []int{1, 7, len(parsed.RowBinary) - 1} {
 		if _, err := domain.ColumnsFromRowBinary(parsed.RowBinary[:cut]); err == nil {

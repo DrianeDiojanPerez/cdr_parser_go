@@ -18,6 +18,7 @@ internal/
     mount/                  tells a local folder from a network one
     files/                  copy, move and free-name helpers for files
     ber/                    reads BER tags, lengths and values, knows nothing about CDRs
+  testcdr/                  builds the binary CDR files the tests read, only tests import it
   module/
     cdr/                    turns the bytes of one file into SQL and rows
       core/domain/          Record, Report, Parsed, the column list

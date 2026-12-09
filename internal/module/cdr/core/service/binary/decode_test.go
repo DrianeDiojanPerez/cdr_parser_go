@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"cdr_parser_go/internal/testcdr"
 )
 
 func fixture(t *testing.T, name string) []byte {
@@ -20,24 +22,23 @@ func fixture(t *testing.T, name string) []byte {
 	return content
 }
 
-// Each .bin file was put together by hand from the tag tables in the ZXUN CG
-// document (see tools/makefixtures). The _decoded.txt file next to it
-// holds the text it must give.
+// The _decoded.txt file of each input holds the text it must give.
 func TestBinaryRecordsMatch(t *testing.T) {
 	cases := []struct {
 		name         string
+		input        []byte
 		records      int
 		recordEnds   []int
 		stoppedEarly bool
 	}{
-		{"data", 5, []int{793, 1515, 2338, 2510, 2761}, false},
-		{"binary_edge", 2, []int{3928, 4564}, true},
-		{"voice", 3, []int{747, 1083, 1830}, false},
+		{"data", testcdr.Data(), 5, []int{793, 1515, 2338, 2510, 2761}, false},
+		{"binary_edge", testcdr.BinaryEdge(), 2, []int{3928, 4564}, true},
+		{"voice", testcdr.Voice(), 3, []int{747, 1083, 1830}, false},
 	}
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			decoded := DecodeBinaryToText(fixture(t, c.name+".bin"), KeepGoing)
+			decoded := DecodeBinaryToText(c.input, KeepGoing)
 			want := fixture(t, c.name+"_decoded.txt")
 
 			if !bytes.Equal(decoded.Text, want) {
@@ -56,7 +57,7 @@ func TestBinaryRecordsMatch(t *testing.T) {
 }
 
 func TestStrictModeStopsAtAnUnknownField(t *testing.T) {
-	decoded := DecodeBinaryToText(fixture(t, "voice_stops.bin"), Stop)
+	decoded := DecodeBinaryToText(testcdr.VoiceStops(), Stop)
 	want := fixture(t, "voice_stops_decoded.txt")
 	wantNotes := []string{
 		"reading stopped at byte 69 of 289 (counted after the filler is removed): " +
@@ -78,7 +79,7 @@ func TestStrictModeStopsAtAnUnknownField(t *testing.T) {
 }
 
 func TestAFileWithItsEndMissingIsMarkedAsCutShort(t *testing.T) {
-	whole := fixture(t, "voice.bin")
+	whole := testcdr.Voice()
 	fromWhole := DecodeBinaryToText(whole, KeepGoing)
 	fromCut := DecodeBinaryToText(whole[:len(whole)-40], KeepGoing)
 	wantNotes := []string{
@@ -100,7 +101,7 @@ func TestAFileWithItsEndMissingIsMarkedAsCutShort(t *testing.T) {
 }
 
 func TestUnknownFieldIsLoggedAndTheRestOfTheFileStillLoads(t *testing.T) {
-	decoded := DecodeBinaryToText(fixture(t, "voice_stops.bin"), KeepGoing)
+	decoded := DecodeBinaryToText(testcdr.VoiceStops(), KeepGoing)
 	wantNotes := []string{
 		"record 2 at byte 69: field with tag context 1280 inside MOCallRecord is not in the " +
 			"layout or is out of place, its bytes: 01",
@@ -125,7 +126,7 @@ func TestBinaryProblemsAreNoted(t *testing.T) {
 	}
 
 	for _, onBadRecord := range []OnBadRecord{KeepGoing, Stop} {
-		decoded := DecodeBinaryToText(fixture(t, "binary_edge.bin"), onBadRecord)
+		decoded := DecodeBinaryToText(testcdr.BinaryEdge(), onBadRecord)
 
 		if decoded.Records != 2 || !slices.Equal(decoded.Notes, wantNotes) {
 			t.Errorf("got %d records, notes are %q", decoded.Records, decoded.Notes)
@@ -138,7 +139,7 @@ func TestTextInputIsNotTakenForBinary(t *testing.T) {
 		t.Error("text or empty input was taken for binary")
 	}
 
-	if !LooksBinary(fixture(t, "voice.bin")) {
+	if !LooksBinary(testcdr.Voice()) {
 		t.Error("a binary file was not taken for binary")
 	}
 }
@@ -196,7 +197,7 @@ func TestRandomBinaryInputIsSurvived(t *testing.T) {
 }
 
 func TestDamagedFilesAreSurvived(t *testing.T) {
-	original := bytes.Repeat(fixture(t, "voice_stops.bin"), 200)
+	original := bytes.Repeat(testcdr.VoiceStops(), 200)
 	seed := uint32(23)
 
 	for round := range uint32(40) {
@@ -228,9 +229,7 @@ func TestDamagedFilesAreSurvived(t *testing.T) {
 }
 
 func TestEveryCutOfAFixtureIsSurvived(t *testing.T) {
-	for _, name := range []string{"data.bin", "binary_edge.bin", "voice.bin", "voice_stops.bin"} {
-		whole := fixture(t, name)
-
+	for _, whole := range [][]byte{testcdr.Data(), testcdr.BinaryEdge(), testcdr.Voice(), testcdr.VoiceStops()} {
 		for cut := range len(whole) {
 			checkRecordEnds(t, DecodeBinaryToText(whole[:cut], KeepGoing))
 			checkRecordEnds(t, DecodeBinaryToText(whole[:cut], Stop))

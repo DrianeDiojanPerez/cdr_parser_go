@@ -1,22 +1,14 @@
-// Writes the binary test files in tests/fixtures, byte by byte from the tag
-// tables in chapter 3.3 of the ZXUN CG document. It shares no code with the
-// decoder, so a mistake in the decoder's layout shows up as a failing test.
-//
-// Run with: go generate ./tools/makefixtures
-package main
-
-//go:generate go run .
+// Package testcdr builds binary CDR files for the tests, byte by byte from
+// the tag tables in chapter 3.3 of the ZXUN CG document. It shares no code
+// with the decoder, so a mistake in the decoder's layout shows up as a
+// failing test.
+package testcdr
 
 import (
 	"bytes"
 	"encoding/hex"
-	"log"
-	"os"
-	"path/filepath"
 	"strings"
 )
-
-const fixtures = "../../tests/fixtures"
 
 const (
 	imsi   = "07 62 59 10 70 50 52 F5"
@@ -26,8 +18,37 @@ const (
 
 var filler = bytes.Repeat([]byte{0xFF}, 37)
 
-func main() {
-	sgsn := tlv("B4",
+// Data gives an SGSN, an SGW and three PGW records with filler between them.
+func Data() []byte {
+	return join(filler, sgsn(), filler, sgw(), pgw(), []byte{0xFF}, pgwShort(), pgwRoaming(), filler)
+}
+
+// BinaryEdge gives records that hit the odd corners of the layout, ending
+// with one that is cut short.
+func BinaryEdge() []byte {
+	ggsn := tlv("B5", tlv("80", "13"), tlv("83", imsi))
+	whole := pgw()
+	cutShort := whole[:len(whole)-9]
+
+	return join(ggsn, filler, pgwFull(), sgsnCamel(), []byte{0xFF, 0xFF}, cutShort)
+}
+
+// Voice gives voice and SMS records in the layout of the Huawei switch.
+func Voice() []byte {
+	return join(filler, moCall(), []byte{0xFF, 0xFF}, mtSMS(), moCall(), filler)
+}
+
+// VoiceStops gives three records where the second holds a field the layout
+// does not know. Strict reading stops there, so the third is not printed in
+// that mode.
+func VoiceStops() []byte {
+	unknownField := tlv("A0", moCall()[3:], tlv("9F8A00", "01"))
+
+	return join(mtSMS(), unknownField, mtSMS())
+}
+
+func sgsn() []byte {
+	return tlv("B4",
 		// Members are out of order on purpose. The decoder must print them in
 		// the order the document defines them.
 		tlv("9B", msisdn),
@@ -48,8 +69,10 @@ func main() {
 		tlv("98", "00 00 03"),
 		tlv("9A", []byte("mnc069.mcc702.gprs")),
 	)
+}
 
-	sgw := tlv("BF4E",
+func sgw() []byte {
+	return tlv("BF4E",
 		tlv("80", "54"),
 		tlv("83", imsi),
 		tlv("A4", tlv("80", "AC 10 00 01")),
@@ -69,8 +92,10 @@ func main() {
 		tlv("9F28", "2A"),
 		tlv("BF64", tlv("A0", tlv("80", "FD 00 00 01"))),
 	)
+}
 
-	pgw := tlv("BF4F",
+func pgw() []byte {
+	return tlv("BF4F",
 		tlv("80", "55"),
 		tlv("83", "13 00 14 10 32 54 76 F8"),
 		tlv("A4", tlv("80", "AC 10 00 0A")),
@@ -90,16 +115,20 @@ func main() {
 		tlv("9F27", "21 08 12 10 01 01 2D 06 00"),
 		tlv("9F29", "07"),
 	)
+}
 
-	pgwShort := tlv("BF4F",
+func pgwShort() []byte {
+	return tlv("BF4F",
 		tlv("83", imsi),
 		tlv("A4", tlv("80", "AC 10 00 0A")),
 		tlv("96", msisdn),
 		tlv("9F25", "33 04 90"),
 		tlv("8E", "09"),
 	)
+}
 
-	pgwRoaming := tlv("BF4F",
+func pgwRoaming() []byte {
+	return tlv("BF4F",
 		tlv("83", imsi),
 		tlv("96", msisdn),
 		tlv("9B", "62 F2 10"),
@@ -107,12 +136,10 @@ func main() {
 		tlv("9F20", "18 62 F2 10 00 01 62 F2 10 00 00 01 01"),
 		tlv("8E", "03"),
 	)
+}
 
-	write("data.bin", filler, sgsn, filler, sgw, pgw, []byte{0xFF}, pgwShort, pgwRoaming, filler)
-
-	ggsn := tlv("B5", tlv("80", "13"), tlv("83", imsi))
-
-	pgwFull := tlv("BF4F",
+func pgwFull() []byte {
+	return tlv("BF4F",
 		tlv("80", "55"),
 		tlv("83", imsi),
 		// IPv6 gateway address.
@@ -194,8 +221,10 @@ func main() {
 		// A tag the document does not define.
 		tlv("9F7F", "01 02"),
 	)
+}
 
-	sgsnCamel := tlv("B4",
+func sgsnCamel() []byte {
+	return tlv("B4",
 		tlv("80", "12"),
 		tlv("83", imsi),
 		tlv("91", "0A"),
@@ -210,14 +239,10 @@ func main() {
 		tlv("B5", tlv("30", tlv("A0", tlv("80", "0A 14 1E 28")), tlv("A1", tlv("02", "09")))),
 		tlv("9F24", "07 F2 96"),
 	)
+}
 
-	cutShort := pgw[:len(pgw)-9]
-
-	write("binary_edge.bin", ggsn, filler, pgwFull, sgsnCamel, []byte{0xFF, 0xFF}, cutShort)
-
-	// Voice and SMS records, in the layout of the Huawei switch. The numbers
-	// are made up. The expected text is in the _decoded.txt files.
-	moCall := tlv("A0",
+func moCall() []byte {
+	return tlv("A0",
 		tlv("80", "00"),
 		tlv("81", imsi),
 		tlv("82", "53 97 03 60 72 32 73 F0"),
@@ -237,8 +262,10 @@ func main() {
 		tlv("9F3F", []byte("MSC01")),
 		tlv("9F42", "00 01"),
 	)
+}
 
-	mtSMS := tlv("A7",
+func mtSMS() []byte {
+	return tlv("A7",
 		tlv("80", "07"),
 		tlv("81", "91 05 61 00 00 F1"),
 		tlv("82", imsi),
@@ -249,14 +276,6 @@ func main() {
 		tlv("8D", "00 02"),
 		tlv("8E", "91 05 61 22 33 44"),
 	)
-
-	write("voice.bin", filler, moCall, []byte{0xFF, 0xFF}, mtSMS, moCall, filler)
-
-	// The second record holds a field the layout does not know. Strict
-	// reading stops there, so the third record is not printed in that mode.
-	unknownField := tlv("A0", moCall[3:], tlv("9F8A00", "01"))
-
-	write("voice_stops.bin", mtSMS, unknownField, mtSMS)
 }
 
 // tlv builds one value. Each part is either hex text or raw bytes.
@@ -290,14 +309,12 @@ func tlv(tag string, parts ...any) []byte {
 func fromHex(text string) []byte {
 	b, err := hex.DecodeString(strings.ReplaceAll(text, " ", ""))
 	if err != nil {
-		log.Fatal(err)
+		panic(err)
 	}
 
 	return b
 }
 
-func write(name string, parts ...[]byte) {
-	if err := os.WriteFile(filepath.Join(fixtures, name), bytes.Join(parts, nil), 0o644); err != nil {
-		log.Fatal(err)
-	}
+func join(parts ...[]byte) []byte {
+	return bytes.Join(parts, nil)
 }

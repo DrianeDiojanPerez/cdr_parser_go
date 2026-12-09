@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -10,23 +9,15 @@ import (
 
 	"cdr_parser_go/internal/module/ingest/core/domain"
 	"cdr_parser_go/internal/shared/errdef"
+	"cdr_parser_go/internal/testcdr"
 )
 
 const records = 3
 
 var (
-	voice        = fixture("voice.bin")
-	unknownField = fixture("voice_stops.bin")
+	voice        = testcdr.Voice()
+	unknownField = testcdr.VoiceStops()
 )
-
-func fixture(name string) []byte {
-	content, err := os.ReadFile("../../../../../tests/fixtures/" + name)
-	if err != nil {
-		panic(err)
-	}
-
-	return content
-}
 
 type world struct {
 	t          *testing.T
